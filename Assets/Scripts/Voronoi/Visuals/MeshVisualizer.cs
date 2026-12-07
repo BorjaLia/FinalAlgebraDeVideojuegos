@@ -41,6 +41,8 @@ public class MeshVisualizer
 
     public void VisualizeBoundingBox()
     {
+        if (!manager.showBoundingBox) return;
+
         // Visually show the bounding box
         CreateMesh(manager.maxSize,manager.planeParent,manager.boundsColor, "Bounding volume");
     }
@@ -58,10 +60,12 @@ public class MeshVisualizer
         GameObject baseMesh = CreateMesh(manager.maxSize, instance.transform, manager.cellColors[id]);
         baseMesh.name = "Cell Mesh " + id.ToString();
 
-        for (int j = 6; j < cell.planes.Count; j++)
+        for (int i = 0; i < cell.planes.Count; i++)
         {
-            baseMesh = CutMesh(baseMesh, cell.planes[j]);
+            if (manager.IsBoundingPlane(cell.planes[i])) continue;
+            baseMesh = CutMesh(baseMesh, cell.planes[i]);
         }
+
         baseMesh.name = "Cell Mesh " + id.ToString();
 
         newMesh.SetMesh(baseMesh);

@@ -40,8 +40,9 @@ public class PlaneVisualizer
         {
             VisualizeCell(cells[i], i);
 
-            for (int j = 6; j < cells[i].planes.Count; j++)
+            for (int j = 0; j < cells[i].planes.Count; j++)
             {
+                if (manager.IsBoundingPlane(cells[i].planes[j])) continue;
                 AddVisualPlane(cells[i].planes[j], i);
             }
         }
@@ -49,6 +50,8 @@ public class PlaneVisualizer
 
     public void VisualizeBoundingBox(MyPlane[] boundingPlanes)
     {
+        if (!manager.showBoundingBox) return;
+
         // Visually show the bounding box
         for (int i = 0; i < 6; i++)
         {

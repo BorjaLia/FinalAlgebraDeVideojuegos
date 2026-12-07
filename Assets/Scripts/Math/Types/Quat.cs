@@ -32,7 +32,6 @@ namespace CustomMath
         public Quat normalized { get { return Normalize(this); } }
         #endregion
 
-
         #region Constructors
 
         //Normal constructor
