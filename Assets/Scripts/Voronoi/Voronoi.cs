@@ -1,9 +1,6 @@
 using CustomMath;
-using NUnit.Framework.Constraints;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using Unity.VisualScripting;
 using UnityEngine;
 
 [System.Serializable]
@@ -17,11 +14,13 @@ public class Target
 
     public Vec3 lastPos;
 
+    public MeshRenderer meshRenderer;
+
     public void SetColor(Color color)
     {
-        if (obj.GetComponent<MeshRenderer>())
+        if (meshRenderer)
         {
-            obj.GetComponent<MeshRenderer>().material.color = color;
+            meshRenderer.material.color = color;
         }
         else
         {
@@ -77,7 +76,7 @@ public class Voronoi : MonoBehaviour
     [SerializeField] public GameObject cellHolder;
 
 
-    [Header("PlaneVisualizer")]
+    [Header("MeshVisualizer")]
 
     [SerializeField] public Material meshMaterial;
 
@@ -198,7 +197,7 @@ public class Voronoi : MonoBehaviour
 
     public bool IsBoundingPlane(MyPlane plane)
     {
-        for (int i = 0; i < boundingPlanes.Count(); i++)
+        for (int i = 0; i < boundingPlanes.Length; i++)
         {
             if (boundingPlanes[i] == plane) return true;
         }
@@ -274,9 +273,18 @@ public class Voronoi : MonoBehaviour
                         if (cell.planes[k].GetDistanceToPoint(point) < -tolerance) { inside = false; break; }
                     }
 
-                    if (inside && !vertices.Exists(v => (v - point).sqrMagnitude < tolerance * tolerance))
+                    if (inside)
                     {
-                        vertices.Add(point);
+                        bool exists = false;
+                        for (int v = 0; v < vertices.Count; v++)
+                        {
+                            if ((vertices[v] - point).sqrMagnitude < tolerance * tolerance)
+                            {
+                                exists = true;
+                                break;
+                            }
+                        }
+                        if (!exists) vertices.Add(point);
                     }
                 }
             }
@@ -322,11 +330,11 @@ public class Voronoi : MonoBehaviour
         // Backwards for loop in case we want to use DestryInmmediate
         for (int i = cellParent.childCount - 1; i >= 0; i--)
         {
-            Destroy(cellParent.GetChild(i).GameObject());
+            Destroy(cellParent.GetChild(i).gameObject);
         }
         for (int i = planeParent.childCount - 1; i >= 0; i--)
         {
-            Destroy(planeParent.GetChild(i).GameObject());
+            Destroy(planeParent.GetChild(i).gameObject);
         }
     }
 
@@ -340,6 +348,7 @@ public class Voronoi : MonoBehaviour
             target.obj = objectives[i];
             target.currentSpace = -1;
             target.lastPos = new Vec3();
+            target.meshRenderer = target.obj.GetComponent<MeshRenderer>();
 
             targets.Add(target);
         }
