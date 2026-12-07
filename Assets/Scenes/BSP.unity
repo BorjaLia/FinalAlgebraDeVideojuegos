@@ -398,7 +398,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   movementActionReference: {fileID: -1680190386980627800, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   moveSpeed: 10
-  lookSpeed: 4
+  lookSpeed: 0.1
 --- !u!1 &1560851281
 GameObject:
   m_ObjectHideFlags: 0
@@ -431,6 +431,9 @@ MonoBehaviour:
   sceneCamera: {fileID: 961739752}
   raysPerDegreeX: 0.1
   raysPerDegreeY: 0.1
+  limitRecursionByDistance: 0
+  maxRecursionDepth: 15
+  minSegmentDistance: 0.01
   planeObject: {fileID: 3047763233711970365, guid: 45f2c7a292aeba144b3ce68c17cff771, type: 3}
   environmentParent: {fileID: 1624991838}
 --- !u!4 &1560851283

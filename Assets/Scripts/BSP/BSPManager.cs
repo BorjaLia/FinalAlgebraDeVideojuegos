@@ -11,6 +11,11 @@ namespace BSP
         [SerializeField] public float raysPerDegreeX = 0.1f;
         [SerializeField] public float raysPerDegreeY = 0.1f;
 
+        [Header("Recursion Settings")]
+        [SerializeField] public bool limitRecursionByDistance = false;
+        [SerializeField] public int maxRecursionDepth = 15;
+        [SerializeField] public float minSegmentDistance = 0.01f;
+
         [Header("Visual")]
         [SerializeField] public GameObject planeObject;
         [SerializeField] public Transform environmentParent;
@@ -138,14 +143,16 @@ namespace BSP
             bool hitPortal = false;
 
             // Start the binary search
-            bool reachedEnd = FindRoomsInSegment(origin, endPoint, ref blockPoint, ref hitPortal);
+            bool reachedEnd = limitRecursionByDistance
+                ? FindRoomsInSegmentByDistance(origin, endPoint, ref blockPoint, ref hitPortal)
+                : FindRoomsInSegment(origin, endPoint, ref blockPoint, ref hitPortal);
 
             // Debug ray
             Color rayColor = reachedEnd ? Color.green : (hitPortal ? Color.blue : Color.red);
             Debug.DrawLine(origin, blockPoint, rayColor);
         }
 
-        private bool FindRoomsInSegment(Vec3 start, Vec3 end, ref Vec3 outBlockPoint, ref bool hitPortal)
+        private bool FindRoomsInSegmentByDistance(Vec3 start, Vec3 end, ref Vec3 outBlockPoint, ref bool hitPortal)
         {
             // If both the start and end are in the same room, early exit
             BSPRoom startRoom = bspRoot.GetRoom(start);
@@ -158,59 +165,95 @@ namespace BSP
             }
 
             // If the ray is very short, we check if we hit a portal or a wall
-            if (Vec3.Distance(start, end) < 0.01f)
+            if (Vec3.Distance(start, end) < minSegmentDistance)
             {
-                if (startRoom != null) visibleRooms.Add(startRoom);
-                bool passedPortal = false;
-
-                if (startRoom != null)
-                {
-                    //we check if were hitting a wall
-                    foreach (Wall w in startRoom.walls)
-                    {
-                        float distToPlane = Mathf.Abs(Vec3.Dot(w.plane.normal, start) + w.plane.distance);
-                        // if we are hitting a wall, we check if were hitting a portal
-                        if (distToPlane < 0.05f)
-                        {
-                            foreach (Portal p in w.portals)
-                            {
-                                // same proyection we do on the portal Start.
-                                float localStartX = Vec3.Dot(start, p.rightVec);
-                                float localStartY = Vec3.Dot(start, p.upPlaneVec);
-
-                                // If the ray hits inside the bounds of the portal, we check passedPortal
-                                if (localStartX >= p.minX - 0.05f && localStartX <= p.maxX + 0.05f &&
-                                    localStartY >= p.minY - 0.05f && localStartY <= p.maxY + 0.05f)
-                                {
-                                    passedPortal = true;
-                                    hitPortal = true;
-
-                                    if (p.nextRoom != null) visibleRooms.Add(p.nextRoom);
-
-                                    break;
-                                }
-                            }
-                        }
-                        // If we did hit a portal, we stop checking
-                        if (passedPortal) break;
-                    }
-                }
-
-                if (!passedPortal) outBlockPoint = start;
-                return passedPortal;
+                return CheckWallOrPortal(start, startRoom, ref outBlockPoint, ref hitPortal);
             }
 
             // Find the room in the mid point
             Vec3 midPoint = Vec3.Lerp(start, end, 0.5f);
-            bool canContinue = FindRoomsInSegment(start, midPoint, ref outBlockPoint, ref hitPortal);
+            bool canContinue = FindRoomsInSegmentByDistance(start, midPoint, ref outBlockPoint, ref hitPortal);
 
             // If start to midPoint is true (they connect) we check the following half
             if (canContinue)
             {
-                return FindRoomsInSegment(midPoint, end, ref outBlockPoint, ref hitPortal);
+                return FindRoomsInSegmentByDistance(midPoint, end, ref outBlockPoint, ref hitPortal);
             }
 
             return false;
+        }
+
+        private bool FindRoomsInSegment(Vec3 start, Vec3 end, ref Vec3 outBlockPoint, ref bool hitPortal, int currentDepth = 0)
+        {
+            // If both the start and end are in the same room, early exit
+            BSPRoom startRoom = bspRoot.GetRoom(start);
+            BSPRoom endRoom = bspRoot.GetRoom(end);
+
+            if (startRoom == endRoom)
+            {
+                if (startRoom != null) visibleRooms.Add(startRoom);
+                return true;
+            }
+
+            // If we reached the max recursion depth, we check if we hit a portal or a wall
+            if (currentDepth >= maxRecursionDepth)
+            {
+                return CheckWallOrPortal(start, startRoom, ref outBlockPoint, ref hitPortal);
+            }
+
+            // Find the room in the mid point
+            Vec3 midPoint = Vec3.Lerp(start, end, 0.5f);
+            bool canContinue = FindRoomsInSegment(start, midPoint, ref outBlockPoint, ref hitPortal, currentDepth + 1);
+
+            // If start to midPoint is true (they connect) we check the following half
+            if (canContinue)
+            {
+                return FindRoomsInSegment(midPoint, end, ref outBlockPoint, ref hitPortal, currentDepth + 1);
+            }
+
+            return false;
+        }
+
+        private bool CheckWallOrPortal(Vec3 point, BSPRoom startRoom, ref Vec3 outBlockPoint, ref bool hitPortal)
+        {
+            if (startRoom != null) visibleRooms.Add(startRoom);
+            bool passedPortal = false;
+
+            if (startRoom != null)
+            {
+                // we check if we're hitting a wall
+                foreach (Wall w in startRoom.walls)
+                {
+                    float distToPlane = Mathf.Abs(Vec3.Dot(w.plane.normal, point) + w.plane.distance);
+                    // if we are hitting a wall, we check if we're hitting a portal
+                    if (distToPlane < 0.05f)
+                    {
+                        foreach (Portal p in w.portals)
+                        {
+                            // same projection we do on the portal Start.
+                            float localStartX = Vec3.Dot(point, p.rightVec);
+                            float localStartY = Vec3.Dot(point, p.upPlaneVec);
+
+                            // If the ray hits inside the bounds of the portal, we check passedPortal
+                            if (localStartX >= p.minX - 0.05f && localStartX <= p.maxX + 0.05f &&
+                                localStartY >= p.minY - 0.05f && localStartY <= p.maxY + 0.05f)
+                            {
+                                passedPortal = true;
+                                hitPortal = true;
+
+                                if (p.nextRoom != null) visibleRooms.Add(p.nextRoom);
+
+                                break;
+                            }
+                        }
+                    }
+                    // If we did hit a portal, we stop checking
+                    if (passedPortal) break;
+                }
+            }
+
+            if (!passedPortal) outBlockPoint = point;
+            return passedPortal;
         }
     }
 }

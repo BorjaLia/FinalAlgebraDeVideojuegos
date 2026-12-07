@@ -30,7 +30,7 @@ public class BSPCameraController : MonoBehaviour
         if (Mouse.current.leftButton.isPressed)
         {
             float mouseX = Mouse.current.delta.value.x;
-            yaw += mouseX * lookSpeed * Time.deltaTime;
+            yaw += mouseX * lookSpeed;
 
             transform.eulerAngles = new Vec3(transform.eulerAngles.x, yaw, transform.eulerAngles.z);
         }
